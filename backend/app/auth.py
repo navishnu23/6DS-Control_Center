@@ -241,7 +241,11 @@ def bootstrap_admin() -> None:
         generated = not pw
         if generated:
             pw = secrets.token_urlsafe(12)
-        create_user(conn, "system", "admin", pw, "ADMIN", "Administrator", must_change=True)
+        try:
+            create_user(conn, "system", "admin", pw, "ADMIN", "Administrator", must_change=True)
+        except ApiError as e:
+            raise RuntimeError(f"SIXDS_ADMIN_PASSWORD was not accepted: {e.message}. Use at least {MIN_PASSWORD} "
+                               "characters, not containing the word 'admin', then restart.") from None
         if generated:
             f = config.data_dir() / "initial-admin-password.txt"
             f.write_text("6DS Control Center — first sign-in\n\nUser name: admin\nPassword:  " + pw +
