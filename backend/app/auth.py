@@ -248,6 +248,8 @@ def bootstrap_admin() -> None:
         if not pw:
             log.warning("SIXDS_ADMIN_PASSWORD is NOT set for this server (an Environment Group must be linked to the "
                         "service), so a random one-time admin password is generated")
+            near = sorted(k for k in os.environ if re.search(r"PASS|ADMIN|SIXDS", k, re.I))
+            log.warning("Related setting NAMES this server received (values not shown): %s", ", ".join(map(repr, near)) or "none")
         generated = not pw
         if generated:
             pw = secrets.token_urlsafe(12)
