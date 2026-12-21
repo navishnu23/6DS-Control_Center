@@ -1,0 +1,32 @@
+# HTTPS reverse proxy in front of the 6DS app.
+# SIXDS_TLS (in deploy/.env) picks the certificate:
+#   internal                              -> Caddy's own CA (install its root cert on company devices; see DEPLOYMENT.md)
+#   /certs/6ds.crt /certs/6ds.key         -> a certificate issued by SUN Mobility IT
+#   it@sunmobility.com                    -> public Let's Encrypt (only if the name is public DNS and port 80/443 are reachable)
+{$SIXDS_HOSTNAME} {
+	tls {$SIXDS_TLS}
+	encode zstd gzip
+
+	# never expose these, even if someone guesses the path
+	@blocked path /docs* /redoc* /openapi.json /data/* /*.db /*.sqlite*
+	respond @blocked 404
+
+	reverse_proxy app:8000 {
+		header_up X-Forwarded-Host {host}
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+	log {
+		output file /data/access.log {
+			roll_size 20MiB
+			roll_keep 10
+		}
+	}
+}
+
+# plain http -> https
+http://{$SIXDS_HOSTNAME} {
+	redir https://{host}{uri} permanent
+}

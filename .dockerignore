@@ -1,0 +1,12 @@
+**/node_modules
+**/__pycache__
+**/.pytest_cache
+backend/data
+backend/db_backups
+release
+deploy/.env
+deploy/backups
+deploy/certs
+.claude
+e2e
+*.zip

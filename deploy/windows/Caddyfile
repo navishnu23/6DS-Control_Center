@@ -1,0 +1,15 @@
+# Caddy on the same Windows server: HTTPS on 443, proxies to the app on 127.0.0.1:8000.
+# Replace the host name; for an IT-issued certificate use:  tls C:\6DS\certs\6ds.crt C:\6DS\certs\6ds.key
+6ds.sunmobility.internal {
+	tls internal
+	encode zstd gzip
+	@blocked path /docs* /redoc* /openapi.json /data/* /*.db /*.sqlite*
+	respond @blocked 404
+	reverse_proxy 127.0.0.1:8000 {
+		header_up X-Forwarded-Host {host}
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+}

@@ -1,0 +1,41 @@
+# 6DS Control Center on a company server/VM.
+#   cp deploy/.env.example deploy/.env   (then edit it)
+#   docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
+services:
+  app:
+    build: { context: .., dockerfile: deploy/Dockerfile }
+    image: sixds-control-center:latest
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      SIXDS_ENV: production
+      SIXDS_DATA_DIR: /data
+      SIXDS_BACKUP_DIR: /backups
+    volumes:
+      - sixds-data:/data            # the SQLite database, uploads, logs: persistent, never inside the image
+      - ${SIXDS_BACKUP_PATH:-./backups}:/backups   # daily database backups on the host disk (copy these off the server too)
+    expose: ["8000"]                # NOT published: only Caddy can reach it
+    networks: [internal]
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [app]
+    ports: ["80:80", "443:443"]
+    environment:
+      SIXDS_HOSTNAME: ${SIXDS_HOSTNAME:?set SIXDS_HOSTNAME in deploy/.env}
+      SIXDS_TLS: ${SIXDS_TLS:-internal}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./certs:/certs:ro           # company certificate files, if SIXDS_TLS points at them
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [internal]
+
+volumes:
+  sixds-data:
+  caddy-data:
+  caddy-config:
+
+networks:
+  internal:

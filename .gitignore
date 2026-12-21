@@ -1,0 +1,18 @@
+node_modules/
+frontend/dist/
+backend/data/
+__pycache__/
+.pytest_cache/
+# real data, backups, secrets and local tooling: never upload these
+db_backups/
+backend/db_backups/
+release/
+deploy/.env
+deploy/backups/
+deploy/certs/
+.claude/
+*.db
+*.db-wal
+*.db-shm
+*.zip
+initial-admin-password.txt
