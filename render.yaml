@@ -1,0 +1,18 @@
+# Render Blueprint: Render → New → Blueprint → pick this repository → Apply.
+# FREE PLAN = DEMO ONLY: the app sleeps after ~15 min idle, and every sleep/redeploy erases all data.
+services:
+  - type: web
+    name: 6ds-control-center
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: main
+    dockerfilePath: ./deploy/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: SIXDS_ADMIN_PASSWORD   # Render asks you for this when you apply the Blueprint
+        sync: false
