@@ -124,7 +124,8 @@ def login(conn, username: str, password: str, client: str, user_agent: str) -> t
     ok = verify_password(password or "", u["password_hash"] if u else _DUMMY)
     if not u or not ok or not u["active"]:
         limiter.fail(f"ip:{client}", f"user:{uname.lower()}")
-        log.warning("Failed sign-in for %r from %s", uname[:40], client)
+        why = "no such user" if not u else "wrong password" if not ok else "user is disabled"
+        log.warning("Failed sign-in for %r from %s: %s (%d characters typed)", uname[:40], client, why, len(password or ""))
         raise ApiError(401, "BAD_CREDENTIALS", "Wrong user name or password")
     limiter.clear(f"user:{uname.lower()}")
     token = secrets.token_urlsafe(32)
@@ -235,9 +236,18 @@ def bootstrap_admin() -> None:
         if db.one(conn, "SELECT COUNT(*) n FROM users")["n"]:
             remove_initial_password_file(conn)
             if os.environ.get("SIXDS_ADMIN_PASSWORD"):
-                log.warning("SIXDS_ADMIN_PASSWORD is still set but is no longer used: remove it from the server's .env")
+                log.warning("Users already exist, so SIXDS_ADMIN_PASSWORD is NOT used: sign in with the password chosen "
+                            "earlier (or reset it with: python -m app.manage reset-password admin)")
             return
-        pw = os.environ.get("SIXDS_ADMIN_PASSWORD") or ""
+        raw = os.environ.get("SIXDS_ADMIN_PASSWORD") or ""
+        pw = raw.strip()
+        if pw != raw:
+            log.warning("SIXDS_ADMIN_PASSWORD had spaces or line breaks at the start/end; they were removed")
+        if len(pw) >= 2 and pw[0] == pw[-1] and pw[0] in "\"'":
+            log.warning("SIXDS_ADMIN_PASSWORD starts and ends with quote marks: the quotes ARE part of the password")
+        if not pw:
+            log.warning("SIXDS_ADMIN_PASSWORD is NOT set for this server (an Environment Group must be linked to the "
+                        "service), so a random one-time admin password is generated")
         generated = not pw
         if generated:
             pw = secrets.token_urlsafe(12)
@@ -256,6 +266,7 @@ def bootstrap_admin() -> None:
                 pass
             log.warning("Created the first user 'admin'. Its one-time password is in %s", f)
         else:
-            log.warning("Created the first user 'admin' from SIXDS_ADMIN_PASSWORD (must be changed at first sign-in)")
+            log.warning("Created the first user 'admin' from SIXDS_ADMIN_PASSWORD (%d characters; must be changed at "
+                        "first sign-in)", len(pw))
     finally:
         conn.close()
