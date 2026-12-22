@@ -230,10 +230,15 @@ def remove_initial_password_file(conn) -> None:
             log.exception("Could not remove %s; delete it by hand", f)
 
 
+FIRST_ADMIN = "unknown"   # shown by /api/health: existing | from_setting | random (no secrets)
+
+
 def bootstrap_admin() -> None:
+    global FIRST_ADMIN
     conn = db.connect()
     try:
         if db.one(conn, "SELECT COUNT(*) n FROM users")["n"]:
+            FIRST_ADMIN = "existing"
             remove_initial_password_file(conn)
             if os.environ.get("SIXDS_ADMIN_PASSWORD"):
                 log.warning("Users already exist, so SIXDS_ADMIN_PASSWORD is NOT used: sign in with the password chosen "
@@ -251,6 +256,7 @@ def bootstrap_admin() -> None:
             near = sorted(k for k in os.environ if re.search(r"PASS|ADMIN|SIXDS", k, re.I))
             log.warning("Related setting NAMES this server received (values not shown): %s", ", ".join(map(repr, near)) or "none")
         generated = not pw
+        FIRST_ADMIN = "random" if generated else "from_setting"
         if generated:
             pw = secrets.token_urlsafe(12)
         try:

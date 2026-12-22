@@ -295,8 +295,13 @@ def filters(date_from: Optional[str] = None, date_to: Optional[str] = None, mode
 @app.get("/api/health")
 def health(conn=Depends(db.get_conn)):
     conn.execute("SELECT 1")
+    adm = db.one(conn, "SELECT must_change_password m FROM users WHERE username='admin'")
     return {"status": "ok", "server_now": clock.now_iso(), "cooldown_seconds": config.COOLDOWN_SECONDS,
-            "schema_version": db.one(conn, "SELECT MAX(version) v FROM schema_migrations")["v"]}
+            "schema_version": db.one(conn, "SELECT MAX(version) v FROM schema_migrations")["v"],
+            # sign-in troubleshooting, no secrets: how the first admin was made at this start, and whether
+            # the admin has already replaced that start-up password
+            "first_admin": auth.FIRST_ADMIN,
+            "admin_password_changed": None if adm is None else not adm["m"]}
 
 
 @app.get("/api/time")

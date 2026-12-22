@@ -10,6 +10,15 @@ def test_user_name_is_not_case_sensitive(secure):  # noqa: F811
         login(secure, name, ADMIN_PW)
 
 
+def test_health_tells_how_the_admin_was_made(secure):  # noqa: F811
+    h = secure.get("/api/health").json()
+    assert h["first_admin"] == "from_setting" and h["admin_password_changed"] is False
+    assert ADMIN_PW not in str(h)
+    login(secure, "admin", ADMIN_PW)
+    secure.post("/api/auth/password", json={"current_password": ADMIN_PW, "new_password": "Chosen-Later-2026!"})
+    assert secure.get("/api/health").json()["admin_password_changed"] is True
+
+
 def test_password_is_exact(secure):  # noqa: F811
     # passwords are case-sensitive and spaces count: a trailing space from copy-paste is a different password
     login(secure, "admin", ADMIN_PW.lower(), expect=401)
