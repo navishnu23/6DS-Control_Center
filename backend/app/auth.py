@@ -119,15 +119,18 @@ def public_user(u: dict) -> dict:
 
 def login(conn, username: str, password: str, client: str, user_agent: str) -> tuple[str, dict]:
     uname = (username or "").strip()
-    limiter.check(f"ip:{client}", f"user:{uname.lower()}")
+    # Lock per device (address) and per device+user name. A lock never follows the user name to other devices,
+    # so nobody on the internet can lock "admin" out by typing wrong passwords for it.
+    ukey = f"user:{uname.lower()}@{client}"
+    limiter.check(f"ip:{client}", ukey)
     u = db.one(conn, "SELECT * FROM users WHERE username=?", (uname,))
     ok = verify_password(password or "", u["password_hash"] if u else _DUMMY)
     if not u or not ok or not u["active"]:
-        limiter.fail(f"ip:{client}", f"user:{uname.lower()}")
+        limiter.fail(f"ip:{client}", ukey)
         why = "no such user" if not u else "wrong password" if not ok else "user is disabled"
         log.warning("Failed sign-in for %r from %s: %s (%d characters typed)", uname[:40], client, why, len(password or ""))
         raise ApiError(401, "BAD_CREDENTIALS", "Wrong user name or password")
-    limiter.clear(f"user:{uname.lower()}")
+    limiter.clear(ukey)
     token = secrets.token_urlsafe(32)
     now = clock.now()
     with db.tx(conn):
